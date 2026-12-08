@@ -1,0 +1,8 @@
+# Personal notes, never commit
+Things to Talk About.html
+
+# macOS
+.DS_Store
+
+# Local tooling
+.claude/settings.local.json
