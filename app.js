@@ -796,6 +796,7 @@ function pushPlayer() {
 
 // ---------- drawer ----------
 const drawer = $("drawer");
+// people words: relations and pronouns, plus any capitalised word that isn't the first in its sentence (likely a name)
 const NAMES = /\b(mom|mum|mother|maa|dad|father|papa|sister|brother|grand\w*|aunty|uncle|friend|friends|flatmate\w*|roommate\w*|partner|boyfriend|girlfriend|colleague\w*|boss|(?<=\S\s+)[A-Z][a-z]{2,})\b/g;
 const HOT = /\b(fraud|suffer|sucks|worst|lying|smug(?:ness)?|letdown|heartbroken|disgusting|angry|anger|cry|scared|scary|fear|shit|insult\w*|offend|booty call|stupidly|tragedy|hardened|lewd|unsolicited|indifferent|detachment|fickle|dissatisfied|pity|hate|unfair)\b/gi;
 const SOFT = /\b(love|loved|happy|comfortable|comfort zone|nervous|crush|romantic|best|wow|welcoming|understanding|caring|chemistry|simple)\b/gi;
@@ -1235,7 +1236,7 @@ function analyse(text) {
   let p = Math.min(1, words / 140) * .35 + Math.max(0, caps - .08) * 1.2 + Math.min(.3, bangs * .06) + Math.min(.35, (scores.F + scores.A) * .07);
   p = Math.max(0, Math.min(1, p));
   let who = "me";
-  if (/\b(he|him|his|boyfriend|you|your)\b/i.test(text)) who = "ak";
+  if (/\b(he|him|his|she|her|they|them|partner|boyfriend|girlfriend|you|your)\b/i.test(text)) who = "ak";
   else if (/\b(mom|mother|maa|father|dad|papa|grand\w*|home|aunty|parents|family)\b/i.test(text)) who = "ho";
   else if (/\b(flight|airport|trip|lounge|train|travel\w*|hotel|luggage)\b/i.test(text)) who = "tr";
   else if (/\b(friend|friends|flatmate\w*|roommate\w*|colleague\w*)\b/i.test(text)) who = "fr";
