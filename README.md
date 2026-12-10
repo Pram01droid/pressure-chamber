@@ -2,6 +2,8 @@
 
 A place to put the things you haven't said yet.
 
+**Live site:** https://claude.ai/artifact/Qf7TKfRMu937LnEn69jMMS (you'll need to be signed in to claude.ai)
+
 Each thing you need to get off your chest becomes a bubble. It glows, it drifts, it sits with the others that feel the same way. The more heated it is and the longer you've been holding it, the bigger it gets. When you finally say it, or decide it isn't worth carrying anymore, you mark it and it changes.
 
 You can keep a chamber to yourself, or share one with one other person. They can read what's in there and answer. Sometimes the answer is "I hear you". Sometimes it's "it's not what you think", and if that clears things up, you pop the bubble.
