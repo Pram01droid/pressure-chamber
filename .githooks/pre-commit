@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks a commit that would hide saved chamber data. See tools/check-schema.mjs.
+exec node "$(git rev-parse --show-toplevel)/tools/check-schema.mjs"

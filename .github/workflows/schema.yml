@@ -1,0 +1,29 @@
+name: Schema check
+
+# Fails any push or pull request that would hide saved chamber data:
+# renamed storage paths, dropped fields or tag values, or an edited lock file.
+on:
+  push:
+  pull_request:
+
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Backup and restore still work
+        run: node tools/test-backup.mjs
+      - name: Compare with the commit this change is based on
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+          fi
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE=HEAD~1; fi
+          BASE="$BASE" node tools/check-schema.mjs

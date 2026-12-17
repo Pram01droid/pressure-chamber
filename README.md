@@ -39,6 +39,24 @@ Run on its own like this, it opens an example chamber with made-up bubbles. That
 - `index.html` is the page itself: the header, the drawer you read bubbles in, the sheets that slide up.
 - `style.css` is how it all looks.
 - `app.js` is everything that moves. The bubble physics, sound, the game, replies, read receipts, and talking to the database.
+- `schema.js` is where saved data lives: the name of every chamber, bubble and reply in the database.
+- `schema.lock.json` and `tools/` keep those names from ever changing (see below).
+
+## Keeping saved data safe
+
+Chambers aren't stored in this repo. They live in the live page's database on claude.ai, and that database stays put when the code changes. Two things could still lose them, and both are guarded.
+
+**Renaming where data is stored.** If the code started looking for bubbles under a different name, the old ones would still be there but the app wouldn't see them. So every storage name, saved field and tag value is listed in `schema.lock.json`, and `tools/check-schema.mjs` refuses any change that renames or removes one. It also refuses edits that shrink the lock file itself. New things are fine: add a new name, never change an old one.
+
+The check runs on GitHub for every push and pull request. To run it before each commit on your own machine too, run this once after cloning:
+
+```
+git config core.hooksPath .githooks
+```
+
+Run it by hand with `node tools/check-schema.mjs`. `node tools/test-backup.mjs` checks that backup and restore still work.
+
+**Losing the page itself.** Open the chambers sheet (tap the chamber name at the top) and use **Download backup** now and then. It saves every chamber you're in to a file on your device. If the page is ever gone, open a new copy and use **Restore from file**. Restoring only adds what's missing. It never overwrites or deletes anything, so it's safe to run more than once.
 
 ## Sharing a chamber
 

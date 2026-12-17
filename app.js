@@ -677,7 +677,7 @@ trace.addEventListener("click", e => { if (items.length) openDrawer(traceItem(e)
 
 // ---------- writes ----------
 const queues = {};
-function roomCol() { return S.db.collection("room-" + S.room); }
+function roomCol() { return S.db.collection(STORE.room(S.room)); }
 function queue(docId, fn) {
   const p = (queues[docId] || Promise.resolve()).then(fn).catch(writeErr);
   queues[docId] = p; return p;
@@ -777,7 +777,7 @@ function saveProgress() {
   if (S.local || !S.db || !S.me) return;
   clearTimeout(progT);
   // your own progress: saved quietly; if it can't be saved it stays on this device
-  progT = setTimeout(() => { const snap = JSON.parse(JSON.stringify(P)); S.db.doc(`data/users/${S.me}/progress`).set(snap).catch(() => {}); }, 1200);
+  progT = setTimeout(() => { const snap = JSON.parse(JSON.stringify(P)); S.db.doc(STORE.userProgress(S.me)).set(snap).catch(() => {}); }, 1200);
 }
 function cleanProgress(d) {
   const p = { steam: Math.max(0, Math.round(Number(d && d.steam) || 0)), got: {}, runs: {}, skin: "night" };
@@ -791,7 +791,7 @@ function pushPlayer() {
   const rank = rankOf(P.steam) + 1, cur = S.players[S.me];
   if (cur && cur.rank === rank) return;
   S.players[S.me] = { rank };
-  queue("player", () => S.db.doc(`room-${S.room}/player-${S.me}`).set({ uid: S.me, rank }));
+  queue("player", () => S.db.doc(STORE.playerDoc(S.room, S.me)).set({ uid: S.me, rank }));
 }
 
 // ---------- drawer ----------
@@ -1062,7 +1062,7 @@ $("replyForm").addEventListener("submit", e => {
   const it = selected, text = $("replyIn").value.trim();
   if (!it || !text || !canChange()) return;
   const type = isMine(it) && rtype === "clarify" ? "side" : rtype;
-  const id = "r-" + it.id + "-" + newCode().slice(0, 6).toLowerCase();
+  const id = STORE.replyPrefix + it.id + "-" + newCode().slice(0, 6).toLowerCase();
   const body = { bubble: it.id, by: meId(), type, text: text.slice(0, 1000), at: new Date().toISOString() };
   addReply(cleanReply(body, id));
   if (!S.local) queue(id, () => roomCol().doc(id).set(body));
@@ -1118,7 +1118,7 @@ function loadFeed() {
   checked = new Set(LS.get(feedKey(), []).filter(x => typeof x === "string"));
   if (S.local || !S.room || !S.db) return;
   const room = S.room;
-  S.db.doc(`data/users/${S.me}/feed-${room}`).get().then(d => {
+  S.db.doc(STORE.userFeed(S.me, room)).get().then(d => {
     if (S.room !== room || !d.exists) return;
     const k = d.data().k; if (Array.isArray(k)) k.forEach(x => typeof x === "string" && checked.add(x));
     renderActivity();
@@ -1130,7 +1130,7 @@ function saveChecked() {
   if (S.local || !S.room || !S.db) return;
   const room = S.room;
   clearTimeout(checkSaveT);
-  checkSaveT = setTimeout(() => S.db.doc(`data/users/${S.me}/feed-${room}`).set({ k: arr }).catch(() => {}), 1200);
+  checkSaveT = setTimeout(() => S.db.doc(STORE.userFeed(S.me, room)).set({ k: arr }).catch(() => {}), 1200);
 }
 const isChecked = e => checked.has(hashKey(e.k));
 function setChecked(list, on) { list.forEach(e => on ? checked.add(hashKey(e.k)) : checked.delete(hashKey(e.k))); saveChecked(); renderActivity(); }
@@ -1295,7 +1295,7 @@ composer.addEventListener("submit", e => {
   SFX.play("release");
   const first = text.split(/(?<=[.?!])\s|\n/)[0];
   const title = first.length > 48 ? first.slice(0, 46).trim() + "…" : first;
-  const id = "b-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const id = STORE.bubblePrefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const body = { feel: a.feel, who: a.who, heat: a.heat, status: "open", title, text, author: S.me, order: Date.now(), created: new Date().toISOString(), pin: null, toldBy: null, toldAt: null, queued: false };
   vent.value = ""; LS.set("draft", "");
   closeComposer(); updateGauge(); pressure = 0;
@@ -1595,11 +1595,11 @@ function saveIndex() {
   LS.set("rooms", S.index.rooms);
   if (!S.db || !S.me) return;
   const snapshot = JSON.parse(JSON.stringify(S.index));
-  indexWrite = indexWrite.then(() => S.db.doc(`data/users/${S.me}/index`).set(snapshot)).catch(() => {});
+  indexWrite = indexWrite.then(() => S.db.doc(STORE.userIndex(S.me)).set(snapshot)).catch(() => {});
 }
 async function createRoom() {
   const code = newCode();
-  await S.db.doc(`room-${code}/meta`).set({ owner: S.me, name: null, created: new Date().toISOString() });
+  await S.db.doc(STORE.metaDoc(code)).set({ owner: S.me, name: null, created: new Date().toISOString() });
   S.index.rooms.push({ code, mine: true }); saveIndex();
   return code;
 }
@@ -1617,7 +1617,7 @@ function openRoom(code) {
   // when the chamber allows it: check by saving their membership
   S.writable = S.canGlobal;
   if (!S.canGlobal && S.me) {
-    S.db.doc(`room-${code}/member-${S.me}`).set({ uid: S.me, joined: new Date().toISOString() }).then(() => {
+    S.db.doc(STORE.memberDoc(code, S.me)).set({ uid: S.me, joined: new Date().toISOString() }).then(() => {
       if (S.room !== code) return;
       S.writable = true; joined = true;
       renderLegend(); renderNotice();
@@ -1626,25 +1626,25 @@ function openRoom(code) {
       pushPlayer();
     }).catch(() => {});
   }
-  S.unsub = S.db.collection("room-" + code).onSnapshot(snap => {
+  S.unsub = S.db.collection(STORE.room(code)).onSnapshot(snap => {
     if (!snap.metadata.fromCache) clearTimeout(loadTimer);
     let meta = null; const members = [], list = [], players = {}, reps = [];
     snap.docs.forEach(d => {
       const v = d.data() || {};
-      if (d.id === "meta") meta = v;
-      else if (d.id.startsWith("r-")) { const r = cleanReply(v, d.id); if (r.bubble && r.by) reps.push(r); }
-      else if (d.id.startsWith("member-")) { if (typeof v.uid === "string") members.push(v.uid); }
-      else if (d.id.startsWith("player-")) { if (typeof v.uid === "string") players[v.uid] = { rank: Math.max(1, Math.min(RANKS.length, Number(v.rank) || 1)) }; }
-      else if (d.id.startsWith("b-")) list.push(clean(v, d.id));
+      if (d.id === STORE.meta) meta = v;
+      else if (d.id.startsWith(STORE.replyPrefix)) { const r = cleanReply(v, d.id); if (r.bubble && r.by) reps.push(r); }
+      else if (d.id.startsWith(STORE.member(""))) { if (typeof v.uid === "string") members.push(v.uid); }
+      else if (d.id.startsWith(STORE.player(""))) { if (typeof v.uid === "string") players[v.uid] = { rank: Math.max(1, Math.min(RANKS.length, Number(v.rank) || 1)) }; }
+      else if (d.id.startsWith(STORE.bubblePrefix)) list.push(clean(v, d.id));
     });
     S.meta = meta; S.members = members; S.players = players; S.loaded = true;
     if (meta && meta.owner == null && S.owner && S.writable && S.index.rooms.some(r => r.code === code && r.mine)) {
       S.meta = Object.assign({}, meta, { owner: S.me });
-      queue("meta", () => S.db.doc(`room-${code}/meta`).update({ owner: S.me }));
+      queue("meta", () => S.db.doc(STORE.metaDoc(code)).update({ owner: S.me }));
     }
     if (!joined && S.meta && S.meta.owner && S.meta.owner !== S.me && S.writable && !members.includes(S.me)) {
       joined = true;
-      queue("member", () => S.db.doc(`room-${code}/member-${S.me}`).set({ uid: S.me, joined: new Date().toISOString() }));
+      queue("member", () => S.db.doc(STORE.memberDoc(code, S.me)).set({ uid: S.me, joined: new Date().toISOString() }));
       award("join:" + code, 20, "join");
     }
     if (!pushed && !snap.metadata.fromCache) { pushed = true; pushPlayer(); }
@@ -1812,11 +1812,87 @@ $("joinForm").addEventListener("submit", async e => {
   if (S.index.rooms.some(r => r.code === code)) { openRoom(code); closeSheets(); return; }
   msg.textContent = "Checking…";
   try {
-    const m = await S.db.doc(`room-${code}/meta`).get();
+    const m = await S.db.doc(STORE.metaDoc(code)).get();
     if (!m.exists) { msg.textContent = "No chamber has that code. Check it with the person who sent it."; return; }
     S.index.rooms.push({ code, mine: false }); saveIndex();
     $("joinIn").value = ""; openRoom(code); closeSheets(); toast("Joined");
   } catch (err) { msg.textContent = "Couldn't check that code. Try again in a moment."; }
+});
+// ---------- backup ----------
+// A backup file holds every doc of every chamber you're in, exactly as saved.
+// Restoring only ever adds docs that are missing; it never overwrites or deletes.
+function readRoom(code) {
+  return new Promise((resolve, reject) => {
+    let un = null, done = false;
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(t); setTimeout(() => un && un()); fn(v); };
+    const t = setTimeout(() => finish(reject, new Error("timeout")), 15000);
+    un = S.db.collection(STORE.room(code)).onSnapshot(snap => {
+      if (snap.metadata.fromCache) return;
+      const docs = {}; snap.docs.forEach(d => { docs[d.id] = d.data() || {}; });
+      finish(resolve, docs);
+    }, err => finish(reject, err));
+  });
+}
+const backupMsg = t => { $("backupMsg").textContent = t; };
+$("backupBtn").onclick = async () => {
+  if (S.local || !S.db) { backupMsg("Sign in to claude.ai to back up your chambers. The example chamber isn't saved anywhere."); return; }
+  const btn = $("backupBtn"); btn.disabled = true; backupMsg("Reading your chambers…");
+  try {
+    const rooms = {}, missed = [];
+    for (const r of S.index.rooms) { try { rooms[r.code] = await readRoom(r.code); } catch (e) { missed.push(fmtCode(r.code)); } }
+    const file = { app: "pressure-chamber", schema: STORE.version, exportedAt: new Date().toISOString(), by: S.me,
+                   index: S.index, progress: P, rooms };
+    const blob = new Blob([JSON.stringify(file, null, 1)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `pressure-chamber-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const n = Object.values(rooms).reduce((s, d) => s + Object.keys(d).filter(k => k.startsWith(STORE.bubblePrefix)).length, 0);
+    backupMsg(`Saved ${Object.keys(rooms).length} chamber${Object.keys(rooms).length === 1 ? "" : "s"} and ${n} bubbles.` + (missed.length ? ` Couldn't reach ${missed.join(", ")}.` : ""));
+    SFX.play("soft");
+  } catch (e) { backupMsg("The backup didn't finish. Try again in a moment."); }
+  btn.disabled = false;
+};
+$("restoreBtn").onclick = () => {
+  if (S.local || !S.db) { backupMsg("Sign in to claude.ai to restore a backup."); return; }
+  if (!S.canGlobal) { backupMsg("Restoring needs edit access to this page. Ask its owner, or restore into your own copy."); return; }
+  $("restoreIn").value = ""; $("restoreIn").click();
+};
+$("restoreIn").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  let file;
+  try { file = JSON.parse(await f.text()); } catch (err) { backupMsg("That file isn't a Pressure Chamber backup."); return; }
+  if (!file || file.app !== "pressure-chamber" || !file.rooms || typeof file.rooms !== "object") { backupMsg("That file isn't a Pressure Chamber backup."); return; }
+  // the same person can get a different id on a new copy of the page: carry their authorship over
+  const old = typeof file.by === "string" ? file.by : null;
+  const swap = v => {
+    if (old && old !== S.me && v === old) return S.me;
+    if (Array.isArray(v)) return v.map(swap);
+    if (v && typeof v === "object") { const o = {}; for (const k in v) o[old && old !== S.me && k === old ? S.me : k] = swap(v[k]); return o; }
+    return v;
+  };
+  backupMsg("Restoring…");
+  let added = 0, kept = 0, rooms = 0; const skipped = [];
+  try {
+    for (const raw of Object.keys(file.rooms)) {
+      const code = normCode(raw); if (code.length !== 10) continue;
+      // if what's there can't be read, don't write blind: skip this chamber
+      let have; try { have = await readRoom(code); } catch (err) { skipped.push(fmtCode(code)); continue; }
+      for (const [id, doc] of Object.entries(file.rooms[raw] || {})) {
+        if (typeof id !== "string" || !id || id.includes("/")) continue;
+        if (id in have) { kept++; continue; }
+        const mapped = id.startsWith(STORE.member("")) || id.startsWith(STORE.player(""))
+          ? id.replace(old && old !== S.me ? old : "\u0000", S.me) : id;
+        if (mapped in have) { kept++; continue; }
+        await S.db.doc(STORE.roomDoc(code, mapped)).set(swap(doc)); added++;
+      }
+      const wasMine = file.index && Array.isArray(file.index.rooms) && file.index.rooms.some(r => r && normCode(r.code) === code && r.mine);
+      if (!S.index.rooms.some(r => r.code === code)) S.index.rooms.push({ code, mine: !!wasMine });
+      rooms++;
+    }
+    saveIndex(); renderSheet(); if (S.room) openRoom(S.room);
+    backupMsg(`Restored ${rooms} chamber${rooms === 1 ? "" : "s"}: added ${added} missing item${added === 1 ? "" : "s"}, left ${kept} that were already here untouched.` + (skipped.length ? ` Couldn't reach ${skipped.join(", ")}; try again later.` : ""));
+    SFX.play("keep");
+  } catch (err) { backupMsg(`Stopped after adding ${added} item${added === 1 ? "" : "s"}. Nothing was overwritten. Try the same file again to finish.`); }
 });
 $("newRoom").onclick = async () => {
   try { const code = await createRoom(); openRoom(code); closeSheets(); toast("New private chamber ready"); }
@@ -1861,7 +1937,7 @@ async function boot() {
   S.writable = cw !== false; S.canGlobal = S.writable;
   renderLegend();
   try {
-    const [idx, prog] = await Promise.all([db.doc(`data/users/${me}/index`).get(), db.doc(`data/users/${me}/progress`).get()]);
+    const [idx, prog] = await Promise.all([db.doc(STORE.userIndex(me)).get(), db.doc(STORE.userProgress(me)).get()]);
     if (idx.exists) { const d = idx.data(); S.index = { rooms: Array.isArray(d.rooms) ? d.rooms.filter(r => r && typeof r.code === "string").map(r => ({ code: normCode(r.code), mine: !!r.mine })) : [], last: typeof d.last === "string" ? d.last : null }; }
     P = cleanProgress(prog.exists ? prog.data() : LS.get("progress", null));
   } catch (e) { P = cleanProgress(LS.get("progress", null)); }

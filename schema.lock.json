@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "paths": {
+    "room": "room-CODE",
+    "meta": "meta",
+    "member": "member-UID",
+    "player": "player-UID",
+    "bubblePrefix": "b-",
+    "replyPrefix": "r-",
+    "userIndex": "data/users/UID/index",
+    "userProgress": "data/users/UID/progress",
+    "userFeed": "data/users/UID/feed-CODE",
+    "metaDoc": "room-CODE/meta",
+    "memberDoc": "room-CODE/member-UID",
+    "playerDoc": "room-CODE/player-UID",
+    "roomDoc": "room-CODE/ID"
+  },
+  "bubbleFields": ["feel", "who", "heat", "status", "title", "text", "author", "toldBy", "toldAt", "created", "order", "pin", "queued", "seen", "statusBy", "statusAt", "pinBy", "pinAt", "clearedBy", "clearedAt", "tagBy", "tagAt", "editedBy", "editedAt"],
+  "replyFields": ["bubble", "by", "type", "text", "at", "resolved", "resolvedAt", "editedAt"],
+  "otherFields": ["owner", "name", "created", "uid", "joined", "rank", "rooms", "last", "mine", "code"],
+  "values": {
+    "FEELS": ["F", "A", "W", "Q", "C"],
+    "WHO": ["ak", "fr", "ho", "tr", "so", "wo", "me"],
+    "STATUS": ["open", "said", "cleared", "gone"],
+    "RTYPES": ["hear", "side", "clarify"]
+  }
+}

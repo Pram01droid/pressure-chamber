@@ -140,6 +140,16 @@
     <div id="roomList"></div>
     <button class="pill" id="newRoom" style="align-self:flex-start">New private chamber</button>
   </div>
+  <div class="sec">
+    <h3>Backup</h3>
+    <p class="help">Save every chamber you're in, with all its bubbles and replies, to a file on this device. If this page is ever lost, open a new copy and restore the file: nothing that's already there gets overwritten.</p>
+    <div class="btnrow" style="justify-content:flex-start">
+      <button class="pill" id="backupBtn">Download backup</button>
+      <button class="pill" id="restoreBtn">Restore from file</button>
+      <input type="file" id="restoreIn" accept=".json,application/json" hidden>
+    </div>
+    <p class="help" id="backupMsg"></p>
+  </div>
 </section>
 
 <section id="rankSheet" class="sheet" role="dialog" aria-label="Rank and levels" hidden>
@@ -213,4 +223,5 @@
 <div id="toast" role="status"></div>
 <div id="rankUp" hidden></div>
 
+<script src="schema.js"></script>
 <script src="app.js"></script>
