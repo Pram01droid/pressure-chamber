@@ -1842,13 +1842,24 @@ $("backupBtn").onclick = async () => {
     for (const r of S.index.rooms) { try { rooms[r.code] = await readRoom(r.code); } catch (e) { missed.push(fmtCode(r.code)); } }
     const file = { app: "pressure-chamber", schema: STORE.version, exportedAt: new Date().toISOString(), by: S.me,
                    index: S.index, progress: P, rooms };
-    const blob = new Blob([JSON.stringify(file, null, 1)], { type: "application/json" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = `pressure-chamber-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     const n = Object.values(rooms).reduce((s, d) => s + Object.keys(d).filter(k => k.startsWith(STORE.bubblePrefix)).length, 0);
-    backupMsg(`Saved ${Object.keys(rooms).length} chamber${Object.keys(rooms).length === 1 ? "" : "s"} and ${n} bubbles.` + (missed.length ? ` Couldn't reach ${missed.join(", ")}.` : ""));
-    SFX.play("soft");
+    const what = `${Object.keys(rooms).length} chamber${Object.keys(rooms).length === 1 ? "" : "s"} and ${n} bubble${n === 1 ? "" : "s"}`;
+    // the page can't download on its own: claude.ai saves the file after you confirm
+    const C = window.claude;
+    let dl = null; try { dl = C && C.use ? await C.use("downloads") : null; } catch (e) { dl = null; }
+    if (!dl) { backupMsg("This view can't save files. Open the page on claude.ai in a browser on a computer and try again."); btn.disabled = false; return; }
+    backupMsg(`Ready: ${what}. Confirm the save to keep the file.`);
+    try {
+      await dl.save({ filename: `pressure-chamber-backup-${new Date().toISOString().slice(0, 10)}.json`, data: JSON.stringify(file, null, 1) });
+      backupMsg(`Saved ${what} to a file.` + (missed.length ? ` Couldn't reach ${missed.join(", ")}.` : ""));
+      SFX.play("soft");
+    } catch (err) {
+      const code = err && err.code;
+      backupMsg(code === "declined" ? "Not saved: the save was cancelled. Nothing changed."
+        : code === "rate_limited" ? "A save is already waiting for you. Answer that one first, then try again."
+        : code === "host_unavailable" ? "This app can't save files. Open the page on claude.ai in a browser on a computer."
+        : "The backup file couldn't be saved here. Try on claude.ai in a browser on a computer.");
+    }
   } catch (e) { backupMsg("The backup didn't finish. Try again in a moment."); }
   btn.disabled = false;
 };

@@ -66,15 +66,20 @@ function makeDb(store) {
   } };
 }
 
-async function boot(me, store, local = {}) {
+async function boot(me, store, local = {}, saveMode = "accept") {
   for (const k in els) delete els[k];
   const db = makeDb(store);
   const user = { id: async () => me, isOwner: async () => true, can: async () => true, profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: i }])) };
-  let blob = null;
+  let blob = null, saved = null;
+  // claude.ai's save dialog: accept, or reject with a code like the real one
+  const downloads = { save: async ({ filename, data }) => {
+    if (saveMode !== "accept") throw { code: saveMode, message: saveMode };
+    saved = { filename, data: String(data) }; return { status: "saved" };
+  } };
   const URL_ = { createObjectURL: b => { blob = b; return "blob:x"; }, revokeObjectURL() {} };
   const ls = new Map(Object.entries(local));
   const win = {
-    claude: { use: async n => n === "db" ? db.api : n === "user" ? user : null },
+    claude: { use: async n => n === "db" ? db.api : n === "user" ? user : n === "downloads" ? (saveMode === "none" ? null : downloads) : null },
     document, localStorage: { getItem: k => ls.has(k) ? ls.get(k) : null, setItem: (k, v) => ls.set(k, String(v)), removeItem: k => ls.delete(k) },
     matchMedia: () => ({ matches: false, addEventListener() {} }), requestAnimationFrame: () => 0, cancelAnimationFrame() {},
     innerWidth: 800, innerHeight: 600, devicePixelRatio: 1, navigator: { clipboard: null }, getSelection: () => fake("sel"),
@@ -87,7 +92,7 @@ async function boot(me, store, local = {}) {
   vm.runInContext(src("schema.js") + "\nthis.STORE = STORE;", ctx);
   vm.runInContext(src("app.js"), ctx, { filename: "app.js" });
   await tick(50);
-  return { db, el: id => els[id], blob: () => blob, ls };
+  return { db, el: id => els[id], saved: () => saved, ls };
 }
 
 const fails = [];
@@ -106,14 +111,23 @@ console.log("Phase 1: back up the original page");
 const p1 = await boot("u1", structuredClone(original));
 await p1.el("backupBtn").onclick();
 await tick(50);
-const blob = p1.blob();
-check(!!blob, "a backup file was produced");
-const backup = JSON.parse(await blob.text());
+const file1 = p1.saved();
+check(!!file1 && /^pressure-chamber-backup-\d{4}-\d\d-\d\d\.json$/.test(file1.filename), "the backup went through claude.ai's save, as a .json file");
+check(/^Saved 1 chamber and 2 bubbles/.test(p1.el("backupMsg").textContent), "it says Saved only after the save went through");
+const backup = JSON.parse(file1.data);
 check(backup.app === "pressure-chamber" && backup.schema === 1 && backup.by === "u1", "file is labelled, versioned and records who made it");
 const room = backup.rooms.ABCDE23456 || {};
 check(["meta", "member-friend", "b-one", "b-two", "r-b-one-aaaaaa"].every(k => k in room), "every doc of the chamber is in the file");
 check(room["b-one"] && room["b-one"].text === "Something unsaid.", "bubble text is saved exactly");
 console.log("  msg: " + p1.el("backupMsg").textContent);
+
+// ---- phase 1b: the viewer cancels, or this view can't save ----
+for (const [mode, want] of [["declined", /^Not saved: the save was cancelled/], ["host_unavailable", /can't save files/], ["none", /can't save files/]]) {
+  const p = await boot("u1", structuredClone(original), {}, mode);
+  await p.el("backupBtn").onclick(); await tick(50);
+  const msg = p.el("backupMsg").textContent;
+  check(want.test(msg) && !/^Saved/.test(msg), `when the save is ${mode === "none" ? "unavailable" : mode}, it says so and never claims Saved`);
+}
 
 // ---- phase 2: the page was deleted; a new copy, empty, and the user has a new id ----
 console.log("Phase 2: restore into a brand-new, empty copy (user now u2)");
