@@ -48,7 +48,7 @@ Chambers aren't stored in this repo. They live in the live page's database on cl
 
 **Renaming where data is stored.** If the code started looking for bubbles under a different name, the old ones would still be there but the app wouldn't see them. So every storage name, saved field and tag value is listed in `schema.lock.json`, and `tools/check-schema.mjs` refuses any change that renames or removes one. It also refuses edits that shrink the lock file itself. New things are fine: add a new name, never change an old one.
 
-The check runs on GitHub for every push and pull request. To run it before each commit on your own machine too, run this once after cloning:
+The check runs on GitHub for every push and pull request, and `main` is protected: changes go in through a pull request, and it can only be merged once the check passes. `main` can't be force-pushed or deleted either. To run the check before each commit on your own machine too, run this once after cloning:
 
 ```
 git config core.hooksPath .githooks
